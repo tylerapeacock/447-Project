@@ -38,11 +38,16 @@ export default function DateRangeSelector({
   const hasValue = range.start || range.end;
 
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "flex-end" }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        <label htmlFor={`${idPrefix}-start`}>{startLabel}</label>
+    <div className="daterange">
+      <style>{css}</style>
+
+      <div className="daterange__field">
+        <label className="daterange__label" htmlFor={`${idPrefix}-start`}>
+          {startLabel}
+        </label>
         <input
           id={`${idPrefix}-start`}
+          className="daterange__input"
           type="date"
           value={range.start}
           min={min}
@@ -51,10 +56,17 @@ export default function DateRangeSelector({
         />
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        <label htmlFor={`${idPrefix}-end`}>{endLabel}</label>
+      <span className="daterange__sep" aria-hidden="true">
+        –
+      </span>
+
+      <div className="daterange__field">
+        <label className="daterange__label" htmlFor={`${idPrefix}-end`}>
+          {endLabel}
+        </label>
         <input
           id={`${idPrefix}-end`}
+          className="daterange__input"
           type="date"
           value={range.end}
           min={range.start || min}
@@ -64,10 +76,117 @@ export default function DateRangeSelector({
       </div>
 
       {hasValue && (
-        <button type="button" onClick={handleClear}>
+        <button type="button" className="daterange__clear" onClick={handleClear}>
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
           Clear dates
         </button>
       )}
     </div>
   );
 }
+
+// Same tokens as CsvChart so the two always match, including dark mode.
+// Move this to your own CSS file if you prefer.
+const css = `
+.daterange {
+  --cc-surface: #ffffff;
+  --cc-surface-2: #f6f7f9;
+  --cc-border: #e4e7ec;
+  --cc-text: #101828;
+  --cc-muted: #667085;
+  --cc-accent: #2563eb;
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--cc-text);
+}
+@media (prefers-color-scheme: dark) {
+  .daterange {
+    --cc-surface: #14171d;
+    --cc-surface-2: #1c2028;
+    --cc-border: #2a303b;
+    --cc-text: #eceff4;
+    --cc-muted: #939cac;
+    --cc-accent: #60a5fa;
+  }
+}
+.daterange *, .daterange *::before, .daterange *::after { box-sizing: border-box; }
+
+.daterange__field { display: flex; flex-direction: column; gap: 4px; }
+
+.daterange__label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--cc-muted);
+}
+
+.daterange__input {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--cc-border);
+  border-radius: 9px;
+  background: var(--cc-surface);
+  color: var(--cc-text);
+  color-scheme: light dark; /* native calendar icon and popup follow the theme */
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 0.15s, background 0.15s;
+}
+.daterange__input:hover { background: var(--cc-surface-2); }
+.daterange__input:focus-visible {
+  outline: 2px solid var(--cc-accent);
+  outline-offset: 1px;
+  border-color: var(--cc-accent);
+}
+
+.daterange__sep {
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--cc-muted);
+  font-size: 14px;
+}
+
+.daterange__clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--cc-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.daterange__clear:hover { background: var(--cc-surface-2); color: var(--cc-text); }
+.daterange__clear:focus-visible {
+  outline: 2px solid var(--cc-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .daterange * { transition: none !important; }
+}
+`;

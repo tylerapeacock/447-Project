@@ -26,7 +26,7 @@ function Login() {
     try {
       const user = await login(email.trim(), password);
       setUser(user);
-      navigate("/dashboard");
+      navigate("/", { replace: true });
     } catch (err) {
       setError(err.message);
       setPassword("");

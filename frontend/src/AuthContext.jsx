@@ -1,5 +1,6 @@
 import { createContext, useContext, useState } from "react";
 import { setToken } from "./api/api";
+import { can as canDo } from "./roles.js";   // NEW
 
 const AuthContext = createContext(null);
 const STORAGE_KEY = "retriever_user";
@@ -36,8 +37,12 @@ export function AuthProvider({ children }) {
     }
   }
 
+  // NEW: derived role and permission check
+  const role = user?.role?.toLowerCase() ?? null;
+  const can = (perm) => canDo[perm]?.(role) ?? false;
+
   return (
-    <AuthContext.Provider value={{ user, setUser, logout }}>
+    <AuthContext.Provider value={{ user, role, can, setUser, logout }}>
       {children}
     </AuthContext.Provider>
   );
