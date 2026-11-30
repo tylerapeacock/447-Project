@@ -21,7 +21,8 @@ import {
 // ---------------------------------------------------------------------------
 import DateRangeSelector from "./DateRangeSelector";
 
-const COLORS = ["#2563eb", "#dc2626", "#16a34a", "#d97706", "#7c3aed", "#0891b2"];
+// Mid-tone palette that stays readable in both light and dark mode.
+const COLORS = ["#3b82f6", "#f43f5e", "#10b981", "#f59e0b", "#8b5cf6", "#06b6d4"];
 
 // Parse "2024-03-15", "3/15/2024", ISO strings, etc. into a timestamp (ms).
 // Plain YYYY-MM-DD is treated as local time so it doesn't shift a day.
@@ -41,6 +42,20 @@ function formatDate(ts) {
     day: "numeric",
   });
 }
+
+// Shorter format for axis ticks so labels don't crowd.
+function formatTick(ts) {
+  return new Date(ts).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+// Compact numbers on the Y axis (1.2K, 3.4M).
+const compactNumber = new Intl.NumberFormat(undefined, {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
 
 // Timestamp -> "YYYY-MM-DD" (local time), the format the date selector uses.
 function toInputDate(ts) {
@@ -210,20 +225,52 @@ export default function CsvChart({
   // ---- Render -------------------------------------------------------------
   const ChartComponent = chartType === "line" ? LineChart : BarChart;
 
+  const chartMargin = { top: 8, right: 12, bottom: 4, left: 0 };
+
   const chartBody = (
-    <ChartComponent data={filtered} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
-      <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+    <ChartComponent data={filtered} margin={chartMargin}>
+      <CartesianGrid vertical={false} strokeDasharray="3 3" />
       <XAxis
         dataKey="__ts"
         type={chartType === "line" ? "number" : "category"}
         domain={["dataMin", "dataMax"]}
         scale={chartType === "line" ? "time" : "auto"}
-        tickFormatter={formatDate}
-        minTickGap={32}
+        tickFormatter={formatTick}
+        minTickGap={40}
+        tickLine={false}
+        tickMargin={10}
       />
-      <YAxis />
-      <Tooltip labelFormatter={formatDate} />
-      <Legend />
+      <YAxis
+        tickFormatter={(v) => compactNumber.format(v)}
+        axisLine={false}
+        tickLine={false}
+        tickMargin={8}
+        width={48}
+      />
+      <Tooltip
+        labelFormatter={formatDate}
+        cursor={
+          chartType === "bar"
+            ? { fill: "rgba(127,127,127,0.12)" }
+            : { stroke: "rgba(127,127,127,0.45)", strokeDasharray: "3 3" }
+        }
+        contentStyle={{
+          background: "var(--cc-surface)",
+          border: "1px solid var(--cc-border)",
+          borderRadius: 10,
+          boxShadow: "0 8px 24px rgba(0,0,0,0.12)",
+          color: "var(--cc-text)",
+          fontSize: 13,
+          padding: "8px 12px",
+        }}
+        labelStyle={{ color: "var(--cc-muted)", marginBottom: 4, fontSize: 12 }}
+        itemStyle={{ color: "var(--cc-text)", padding: 0 }}
+      />
+      <Legend
+        iconType="circle"
+        iconSize={8}
+        wrapperStyle={{ fontSize: 13, paddingTop: 12 }}
+      />
       {seriesKeys.map((key, i) =>
         chartType === "line" ? (
           <Line
@@ -232,7 +279,8 @@ export default function CsvChart({
             dataKey={key}
             stroke={COLORS[i % COLORS.length]}
             strokeWidth={2}
-            dot={filtered.length < 60}
+            dot={filtered.length < 60 ? { r: 3, strokeWidth: 0 } : false}
+            activeDot={{ r: 5, strokeWidth: 2, stroke: "var(--cc-surface)" }}
             hide={!!hidden[key]}
             isAnimationActive={false}
           />
@@ -241,6 +289,8 @@ export default function CsvChart({
             key={key}
             dataKey={key}
             fill={COLORS[i % COLORS.length]}
+            radius={[4, 4, 0, 0]}
+            maxBarSize={32}
             hide={!!hidden[key]}
             isAnimationActive={false}
           />
@@ -249,138 +299,384 @@ export default function CsvChart({
     </ChartComponent>
   );
 
+  const hasChart = xKey && seriesKeys.length > 0;
+
   return (
-    <section style={styles.wrap}>
-      <header style={styles.header}>
-        <h2 style={styles.title}>{title}</h2>
-        <div style={styles.controls}>
-          <div role="group" aria-label="Chart type" style={styles.toggleGroup}>
+    <section className="csvchart" aria-label={title}>
+      <style>{css}</style>
+
+      <header className="csvchart__header">
+        <h2 className="csvchart__title">{title}</h2>
+        <div className="csvchart__controls">
+          <div role="group" aria-label="Chart type" className="csvchart__segmented">
             {["line", "bar"].map((type) => (
               <button
                 key={type}
                 type="button"
                 onClick={() => setChartType(type)}
                 aria-pressed={chartType === type}
-                style={{
-                  ...styles.toggle,
-                  ...(chartType === type ? styles.toggleActive : null),
-                }}
               >
                 {type === "line" ? "Line" : "Bar"}
               </button>
             ))}
           </div>
           {allowUpload && (
-            <label style={styles.upload}>
+            <label className="csvchart__upload">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
               Choose CSV
               <input
                 type="file"
                 accept=".csv,text/csv"
                 onChange={handleFile}
-                style={{ display: "none" }}
+                className="csvchart__sr"
               />
             </label>
           )}
         </div>
       </header>
 
-      <div style={styles.selectorRow}>{selector}</div>
+      <div className="csvchart__toolbar">
+        <div className="csvchart__selector">{selector}</div>
 
-      {loading && <p style={styles.message}>Loading data…</p>}
-      {error && (
-        <p role="alert" style={{ ...styles.message, color: "#b91c1c" }}>
-          {error}
-        </p>
-      )}
-
-      {!loading && !error && rawRows.length === 0 && (
-        <p style={styles.message}>
-          No data yet. Choose a CSV file with a date column and at least one numeric column.
-        </p>
-      )}
-
-      {!loading && rawRows.length > 0 && !xKey && (
-        <p role="alert" style={{ ...styles.message, color: "#b91c1c" }}>
-          No date column found. Pass a <code>dateKey</code> prop with the name of your date column.
-        </p>
-      )}
-
-      {xKey && seriesKeys.length > 0 && (
-        <>
-          <div style={styles.seriesRow}>
+        {hasChart && (
+          <div className="csvchart__chips" role="group" aria-label="Series">
             {seriesKeys.map((key, i) => (
-              <label key={key} style={styles.seriesLabel}>
+              <label
+                key={key}
+                className="csvchart__chip"
+                data-off={hidden[key] ? "true" : "false"}
+              >
                 <input
                   type="checkbox"
+                  className="csvchart__sr"
                   checked={!hidden[key]}
                   onChange={() => toggleSeries(key)}
                 />
                 <span
-                  style={{
-                    ...styles.swatch,
-                    background: COLORS[i % COLORS.length],
-                  }}
+                  className="csvchart__swatch"
+                  style={{ background: COLORS[i % COLORS.length] }}
                 />
                 {key}
               </label>
             ))}
           </div>
+        )}
+      </div>
 
-          <p style={styles.summary}>
-            Showing {filtered.length} of {datedRows.length} rows
-            {bounds && ` (${formatDate(bounds.min)} to ${formatDate(bounds.max)} available)`}
+      <div className="csvchart__body">
+        {loading && (
+          <div
+            className="csvchart__skeleton"
+            style={{ height }}
+            role="status"
+            aria-label="Loading data"
+          />
+        )}
+
+        {error && (
+          <p role="alert" className="csvchart__banner csvchart__banner--error">
+            {error}
           </p>
+        )}
 
-          {filtered.length === 0 ? (
-            <p style={styles.message}>No rows fall inside the selected date range.</p>
-          ) : typeof width === "number" ? (
-            // Fixed size: won't resize with the window
-            <div style={{ width, height }}>
-              <ChartComponent
-                width={width}
-                height={height}
-                data={filtered}
-                margin={{ top: 8, right: 16, bottom: 8, left: 0 }}
-              >
-                {chartBody.props.children}
-              </ChartComponent>
-            </div>
-          ) : (
-            // Responsive: fills its container
-            <div style={{ width, height }}>
-              <ResponsiveContainer width="100%" height="100%">
-                {chartBody}
-              </ResponsiveContainer>
-            </div>
-          )}
-        </>
-      )}
+        {!loading && !error && rawRows.length === 0 && (
+          <div className="csvchart__empty">
+            <p className="csvchart__empty-title">No data yet</p>
+            <p className="csvchart__empty-text">
+              Choose a CSV file with a date column and at least one numeric column.
+            </p>
+          </div>
+        )}
+
+        {!loading && rawRows.length > 0 && !xKey && (
+          <p role="alert" className="csvchart__banner csvchart__banner--error">
+            No date column found. Pass a <code>dateKey</code> prop with the name of your date column.
+          </p>
+        )}
+
+        {hasChart && (
+          <>
+            {filtered.length === 0 ? (
+              <div className="csvchart__empty">
+                <p className="csvchart__empty-title">Nothing in this range</p>
+                <p className="csvchart__empty-text">
+                  No rows fall inside the selected date range.
+                </p>
+              </div>
+            ) : typeof width === "number" ? (
+              // Fixed size: won't resize with the window
+              <div className="csvchart__plot" style={{ width, height }}>
+                <ChartComponent
+                  width={width}
+                  height={height}
+                  data={filtered}
+                  margin={chartMargin}
+                >
+                  {chartBody.props.children}
+                </ChartComponent>
+              </div>
+            ) : (
+              // Responsive: fills its container
+              <div className="csvchart__plot" style={{ width, height }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  {chartBody}
+                </ResponsiveContainer>
+              </div>
+            )}
+
+            <p className="csvchart__summary">
+              Showing {filtered.length} of {datedRows.length} rows
+              {bounds && ` (${formatDate(bounds.min)} to ${formatDate(bounds.max)} available)`}
+            </p>
+          </>
+        )}
+      </div>
     </section>
   );
 }
 
-// Inline styles so the file works without a separate stylesheet.
-// Move these to your own CSS if you prefer.
-const styles = {
-  wrap: { fontFamily: "system-ui, sans-serif", padding: 5 },
-  header: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 12,
-    marginBottom: 12,
-  },
-  title: { margin: 0, fontSize: 20, fontWeight: 600 },
-  controls: { display: "flex", gap: 8, alignItems: "center" },
-  toggleGroup: { display: "inline-flex", border: "1px solid #d1d5db", borderRadius: 6, overflow: "hidden" },
-  toggle: { padding: "6px 12px", border: "none", background: "transparent", cursor: "pointer", fontSize: 14 },
-  toggleActive: { background: "#1f2937", color: "#fff" },
-  upload: { padding: "6px 12px", border: "1px solid #d1d5db", borderRadius: 6, cursor: "pointer", fontSize: 14 },
-  selectorRow: { marginBottom: 12 },
-  seriesRow: { display: "flex", flexWrap: "wrap", gap: 16, marginBottom: 8 },
-  seriesLabel: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 14, cursor: "pointer" },
-  swatch: { width: 10, height: 10, borderRadius: 2, display: "inline-block" },
-  summary: { fontSize: 13, color: "#6b7280", margin: "0 0 8px" },
-  message: { fontSize: 14, color: "#4b5563", margin: "12px 0" },
-};
+// Styles live in one injected <style> block so the file works without a
+// separate stylesheet. Move this to your own CSS file if you prefer.
+// Colors are CSS variables with a dark-mode override.
+const css = `
+.csvchart {
+  --cc-surface: #ffffff;
+  --cc-surface-2: #f6f7f9;
+  --cc-border: #e4e7ec;
+  --cc-text: #101828;
+  --cc-muted: #667085;
+  --cc-grid: #eceef2;
+  --cc-accent: #2563eb;
+  --cc-danger: #b42318;
+  --cc-danger-bg: #fef3f2;
+  --cc-danger-border: #fecdca;
+
+  box-sizing: border-box;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--cc-text);
+  background: var(--cc-surface);
+  border: 1px solid var(--cc-border);
+  border-radius: 14px;
+  padding: 20px 24px 16px;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-color-scheme: dark) {
+  .csvchart {
+    --cc-surface: #14171d;
+    --cc-surface-2: #1c2028;
+    --cc-border: #2a303b;
+    --cc-text: #eceff4;
+    --cc-muted: #939cac;
+    --cc-grid: #262c36;
+    --cc-accent: #60a5fa;
+    --cc-danger: #fda29b;
+    --cc-danger-bg: #2a1614;
+    --cc-danger-border: #55231f;
+  }
+}
+.csvchart *, .csvchart *::before, .csvchart *::after { box-sizing: border-box; }
+
+/* Header */
+.csvchart__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.csvchart__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+.csvchart__controls { display: flex; align-items: center; gap: 8px; }
+
+/* Segmented control */
+.csvchart__segmented {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  background: var(--cc-surface-2);
+  border: 1px solid var(--cc-border);
+  border-radius: 9px;
+}
+.csvchart__segmented button {
+  padding: 5px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--cc-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+}
+.csvchart__segmented button:hover { color: var(--cc-text); }
+.csvchart__segmented button[aria-pressed="true"] {
+  background: var(--cc-surface);
+  color: var(--cc-text);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12), 0 0 0 1px var(--cc-border);
+}
+.csvchart__segmented button:focus-visible,
+.csvchart__upload:has(input:focus-visible),
+.csvchart__chip:has(input:focus-visible) {
+  outline: 2px solid var(--cc-accent);
+  outline-offset: 2px;
+}
+
+/* Upload button */
+.csvchart__upload {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--cc-border);
+  border-radius: 9px;
+  background: var(--cc-surface);
+  color: var(--cc-text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.csvchart__upload:hover { background: var(--cc-surface-2); }
+
+/* Visually hidden but still focusable */
+.csvchart__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Toolbar: date range + series chips */
+.csvchart__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 12px 0;
+  margin-bottom: 8px;
+  border-top: 1px solid var(--cc-border);
+}
+.csvchart__selector { min-width: 0; }
+.csvchart__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.csvchart__chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px 4px 9px;
+  border: 1px solid var(--cc-border);
+  border-radius: 999px;
+  background: var(--cc-surface);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s, color 0.15s, opacity 0.15s;
+}
+.csvchart__chip:hover { background: var(--cc-surface-2); }
+.csvchart__chip[data-off="true"] { color: var(--cc-muted); background: transparent; }
+.csvchart__chip[data-off="true"] .csvchart__swatch { opacity: 0.35; }
+.csvchart__swatch { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+
+/* Chart area */
+.csvchart__body { min-width: 0; }
+.csvchart__plot { max-width: 100%; }
+.csvchart__plot .recharts-cartesian-grid line { stroke: var(--cc-grid); }
+.csvchart__plot .recharts-cartesian-axis-line { stroke: var(--cc-border); }
+.csvchart__plot .recharts-cartesian-axis-tick-value { fill: var(--cc-muted); font-size: 12px; }
+.csvchart__plot .recharts-legend-item-text { color: var(--cc-muted) !important; }
+.csvchart__plot .recharts-surface:focus,
+.csvchart__plot .recharts-wrapper:focus { outline: none; }
+
+.csvchart__summary {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--cc-muted);
+}
+
+/* States */
+.csvchart__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 48px 24px;
+  text-align: center;
+  border: 1px dashed var(--cc-border);
+  border-radius: 12px;
+  background: var(--cc-surface-2);
+}
+.csvchart__empty-title { margin: 0; font-size: 14px; font-weight: 600; }
+.csvchart__empty-text { margin: 0; font-size: 13px; color: var(--cc-muted); max-width: 40ch; }
+
+.csvchart__banner {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  font-size: 13px;
+  border-radius: 10px;
+  border: 1px solid var(--cc-border);
+}
+.csvchart__banner--error {
+  color: var(--cc-danger);
+  background: var(--cc-danger-bg);
+  border-color: var(--cc-danger-border);
+}
+.csvchart__banner code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(127, 127, 127, 0.18);
+  font-size: 12px;
+}
+
+.csvchart__skeleton {
+  border-radius: 12px;
+  background: linear-gradient(
+    90deg,
+    var(--cc-surface-2) 0%,
+    var(--cc-border) 50%,
+    var(--cc-surface-2) 100%
+  );
+  background-size: 200% 100%;
+  animation: csvchart-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes csvchart-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .csvchart__skeleton { animation: none; }
+  .csvchart * { transition: none !important; }
+}
+
+@media (max-width: 560px) {
+  .csvchart { padding: 16px; border-radius: 12px; }
+}
+`;

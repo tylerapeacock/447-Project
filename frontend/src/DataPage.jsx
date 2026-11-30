@@ -4,7 +4,7 @@ import Papa from "papaparse";
 import CsvChart from "./CsvChart.jsx";
 import { getMetrics, getDepartments, uploadMetricsCsv } from "./api/api.js";
 import { useAuth } from "./AuthContext.jsx";
-import { TRANSFER_ROLES } from "./Layout.jsx";
+import { TRANSFER_ROLES } from "./roles.js";
 import "./Pages.css";
 
 // ---------- Export helpers ----------
@@ -139,9 +139,7 @@ function DataPage() {
   const [result, setResult] = useState(null);
   const [uploadError, setUploadError] = useState(null);
 
-  if (!TRANSFER_ROLES.includes(user?.role)) {
-    return <Navigate to="/dashboard" replace />;
-  }
+  const { can } = useAuth();
 
   async function handleExport() {
     setExporting(true);

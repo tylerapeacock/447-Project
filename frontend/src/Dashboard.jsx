@@ -12,8 +12,9 @@ function pivotMetrics(rows) {
   const byDate = {};
   for (const row of rows) {
     const date = row["Metric Date"];
+    const type = row["Metric Type"];
     if (!byDate[date]) byDate[date] = { Date: date };
-    byDate[date][row["Metric Type"]] = row["Count"];
+    byDate[date][type] = (byDate[date][type] ?? 0) + row["Count"];
   }
   return Object.values(byDate).sort((a, b) => a.Date.localeCompare(b.Date));
 }

@@ -1,25 +1,25 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import "./Layout.css";
- 
-// Only these roles upload and download department data (see the SRS).
-export const TRANSFER_ROLES = ["department_administrator"];
- 
+
+// Each link names the permission needed to see it.
+const LINKS = [
+  { to: "/dashboard", label: "Dashboard", permission: "viewMetrics" },
+  { to: "/data", label: "Import & export", permission: "transferData" },
+  { to: "/admin/users", label: "Manage users", permission: "manageUsers" },
+  { to: "/settings", label: "Settings" }, // no permission: everyone
+];
+
 function Layout() {
-  const { user, logout } = useAuth();
-  const canTransfer = TRANSFER_ROLES.includes(user?.role);
- 
-  const links = [
-    { to: "/dashboard", label: "Dashboard" },
-    ...(canTransfer ? [{ to: "/data", label: "Import & export" }] : []),
-    { to: "/settings", label: "Settings" },
-  ];
- 
+  const { user, can, logout } = useAuth();
+
+  const links = LINKS.filter((l) => !l.permission || can(l.permission));
+
   return (
     <div className="app-shell">
       <nav className="sidebar" aria-label="Main">
         <div className="sidebar-brand">Retriever Dashboard</div>
- 
+
         <ul className="sidebar-links">
           {links.map((link) => (
             <li key={link.to}>
@@ -34,7 +34,7 @@ function Layout() {
             </li>
           ))}
         </ul>
- 
+
         <div className="sidebar-footer">
           <div className="sidebar-user">{user?.name}</div>
           <button type="button" className="sidebar-logout" onClick={logout}>
@@ -42,12 +42,12 @@ function Layout() {
           </button>
         </div>
       </nav>
- 
+
       <main className="app-main">
         <Outlet />
       </main>
     </div>
   );
 }
- 
+
 export default Layout;
