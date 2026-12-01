@@ -173,7 +173,15 @@ INSERT INTO metrics (department_id, metric_type_id, metric_date, count) VALUES
 (1, 7, '2026-09-01', 95),    -- Retriever Essentials - Meal Swipes Received
 (2, 4, '2026-09-01', 50),    -- Retriever Care - Crisis Resources Guided
 (2, 8, '2026-09-01', 20),    -- Retriever Care - Care Team Contacts
-(3, 5, '2026-09-01', 200);   -- Engagement and Belonging - Visitation Frequency
+(3, 5, '2026-09-01', 200),   -- Engagement and Belonging - Visitation Frequency
+(4, 1, '2026-08-11', 38),    -- Dean of Students Office - Students Served
+(4, 3, '2026-08-11', 7),     -- Dean of Students Office - Benefits Screenings
+(4, 4, '2026-08-11', 12),    -- Dean of Students Office - Crisis Resources Guided
+(4, 8, '2026-08-11', 14),    -- Dean of Students Office - Care Team Contacts
+(4, 1, '2026-08-18', 45),    -- Dean of Students Office - Students Served
+(4, 3, '2026-08-18', 9),     -- Dean of Students Office - Benefits Screenings
+(4, 4, '2026-08-18', 14),    -- Dean of Students Office - Crisis Resources Guided
+(4, 8, '2026-08-18', 17);    -- Dean of Students Office - Care Team Contacts
  
  
 -- Six sample students. Tokens are SHA-256 hashes made with a throwaway
