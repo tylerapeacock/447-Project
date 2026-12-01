@@ -1,5 +1,6 @@
 import "./Dashboard.css";
 import ReachChart from "./ReachChart.jsx";
+import KpiCards from "./KpiCards.jsx";
 import Card from "./Card.jsx";
 import "./Card.css";
 import { useState, useEffect } from "react";
@@ -51,6 +52,7 @@ function Dashboard() {
       </header>
  
       <div className="dashboard-box">
+        <KpiCards />
         <div className="source-toggle" role="group" aria-label="Data source">
           <button
             type="button"
