@@ -117,10 +117,10 @@ function ReachChart({ start, end }) {
   return (
     <section className="reach-chart">
       <div className="reach-chart-head">
-        <h2 className="reach-chart-title">Students reached by unit</h2>
+        <h2 className="reach-chart-title">Students reached by department</h2>
         <p className="reach-chart-subtitle">
           Unique students who used each unit. Returning students visited the
-          same unit two or more times.
+          same department two or more times.
         </p>
       </div>
 
