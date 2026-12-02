@@ -13,7 +13,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from sqlalchemy.orm import Session
 from sqlalchemy import func, distinct, case, insert
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
@@ -145,14 +145,14 @@ class CreatingMetric(BaseModel):
     model_config = ConfigDict(extra = "forbid")
     metric_type_id: int
     metric_date: date
-    count: int
+    count: int = Field(ge=0)
 
 
 # When updating a metric (PUT), not all fields need to be update. Allow some fields to be NONE.
 class UpdatingMetric(BaseModel):
     metric_type_id: Optional[int] = None
     metric_date: Optional[date] = None
-    count: Optional[int] = None
+    count: Optional[int] = Field(default=None, ge=0)
 @app.post("/login")
 def login(creds: LoginRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == creds.email).first()
@@ -177,12 +177,18 @@ def login(creds: LoginRequest, db: Session = Depends(get_db)):
 # Defines creating a new metric
 @app.post("/metrics",status_code = 201)
 def create_new_metric(metric_data: CreatingMetric, current_user: User = Depends(modify_permissions), db: Session = Depends(get_db)):
+    if metric_data.metric_date > date.today():
+        raise HTTPException(status_code=422,detail="Metric date cannot be in the future.")
     if not department_tracks(db, current_user.department_id, metric_data.metric_type_id):
         raise HTTPException(status_code=422, detail="Error: Your department doesn't track this metric type.")
     new_metric = Metric(department_id = current_user.department_id, metric_type_id = metric_data.metric_type_id, metric_date = metric_data.metric_date, count = metric_data.count)
-    db.add(new_metric)
-    db.commit()
-    db.refresh(new_metric)
+    try:
+        db.add(new_metric)
+        db.commit()
+        db.refresh(new_metric)
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(status_code=500,detail="Could not create this metric. Nothing has been saved.")
     # Uses the dictionary helper
     return metric_dictionary_helper(new_metric)
 
@@ -192,6 +198,9 @@ def create_new_metric(metric_data: CreatingMetric, current_user: User = Depends(
 def update_metric(metric_id: int, metric_info: UpdatingMetric, current_user: User = Depends(modify_permissions), db: Session = Depends(get_db)):
     update_metric = get_metric_info(metric_id, current_user, db)
     new_update = metric_info.dict(exclude_unset=True)
+    if "metric_date" in new_update:
+        if new_update["metric_date"] > date.today():
+            raise HTTPException(status_code=422, detail="Metric date cannot be in the future.")
     # Ensure the user entires a valid field to update
     if not new_update:
         raise HTTPException(status_code = 422, detail="Error: Provide at least one field to update.")
@@ -603,6 +612,9 @@ def upload_metrics_csv(
     current_user: User = Depends(modify_permissions),
     db: Session = Depends(get_db),
 ):
+    if not file.filename or not file.filename.lower().endswith(".csv"):
+        raise HTTPException(status_code=415, detail="File must be a .csv format.")
+
     raw = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(raw) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="File is larger than 2 MB. Split it into smaller files.")
@@ -817,7 +829,11 @@ def export_metrics_csv(
         q = q.filter(Metric.metric_date >= start)
     if end is not None:
         q = q.filter(Metric.metric_date <= end)
-    metrics = q.order_by(Metric.metric_date.asc()).all()
+    try:
+        metrics = q.order_by(Metric.metric_date.asc()).all()
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="Could not export metrics due to an error.")
     # Create the CSV file
     out = io.StringIO(newline="")
     writer = csv.writer(out)
@@ -852,7 +868,7 @@ def check_admin_permissions(current_user: User = Depends(get_user)) -> User:
 class CreateUser(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str
-    email: str
+    email: EmailStr
     password: str
     role: str 
     department_id: Optional[int] = None 
@@ -893,12 +909,12 @@ def create_user(
     elif user_info.department_id is not None:
         raise HTTPException(status_code=422, detail="This role cannot be assigned to a department.")
     # Manages creating a new/secure password for the new user
-    if len(user_info.password) < 5:
+    if len(user_info.password) < 4:
         raise HTTPException(status_code=422, detail="Password must contain at least 12 characters.")
     hashed_password = bcrypt.hashpw(user_info.password.encode(), bcrypt.gensalt()).decode() 
     create_new_user = User(
         name = user_info.name,
-        email = user_info.email,
+        email = email,
         password_hash = hashed_password,
         role = new_user_role,
         department_id = user_info.department_id
