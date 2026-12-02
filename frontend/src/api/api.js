@@ -105,6 +105,27 @@ export async function uploadMetricsCsv(file) {
   return body;
 }
 
+export async function createUser(body) {
+  const res = await fetch(`${API_URL}/users`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: JSON.stringify(body),
+  });
+
+  if (res.status === 401) {
+    throw new Error("Your session has expired. Please log in again.");
+  }
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    // FastAPI returns a string for errors we raise, but a list of objects
+    // for validation errors (wrong types, extra fields).
+    const detail = Array.isArray(data?.detail)
+      ? data.detail.map((d) => d.msg).join("; ")
+      : data?.detail;
+    throw new Error(detail || `Could not create the account (${res.status})`);
+  }
+  return data;
 
 export async function exportMetricsCsv({ start, end } = {}) {
   const params = new URLSearchParams();

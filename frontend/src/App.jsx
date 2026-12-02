@@ -5,6 +5,7 @@ import Layout from "./Layout";
 import Dashboard from "./Dashboard";
 import DataPage from "./DataPage";
 import SettingsPage from "./SettingsPage";
+import CreateUserPage from "./CreateUserPage";
 import "./App.css";
 
 function ProtectedRoute({ children, permission }) {
@@ -58,6 +59,13 @@ function App() {
               }
             />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/admin/users"
+                element={
+              <ProtectedRoute permission="manageUsers">
+                  <CreateUserPage />
+              </ProtectedRoute>
+                }
+            />
             <Route path="/forbidden" element={<Forbidden />} />
           </Route>
 

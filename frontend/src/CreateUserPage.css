@@ -1,0 +1,271 @@
+/* Scoped under .cu so nothing here leaks into other pages. */
+.cu {
+  --cu-ink: #1c1a17;
+  --cu-muted: #6b655c;
+  --cu-line: #dcd9d2;
+  --cu-surface: #ffffff;
+  --cu-tint: #f3f1ec;
+  --cu-accent: #2a78d6;
+  --cu-accent-soft: #eaf2fc;
+  --cu-error: #b3261e;
+  --cu-error-soft: #fdeceb;
+  --cu-ok: #1d6b3f;
+  --cu-ok-soft: #e8f4ec;
+  max-width: 720px;
+  color: var(--cu-ink);
+}
+
+.cu-intro {
+  margin: 0 0 20px;
+  color: var(--cu-muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* ---------- Status banners ---------- */
+.cu-banner {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  border-left: 4px solid;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.cu-banner-success {
+  background: var(--cu-ok-soft);
+  border-color: var(--cu-ok);
+  color: var(--cu-ok);
+}
+.cu-banner-error {
+  background: var(--cu-error-soft);
+  border-color: var(--cu-error);
+  color: var(--cu-error);
+}
+
+/* ---------- Card and sections ---------- */
+.cu-card {
+  background: var(--cu-surface);
+  border: 1px solid var(--cu-line);
+  border-radius: 12px;
+}
+
+.cu-section {
+  padding: 24px;
+}
+.cu-section + .cu-section {
+  border-top: 1px solid var(--cu-line);
+}
+
+.cu-heading {
+  margin: 0 0 16px;
+  padding: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* ---------- Fields ---------- */
+.cu-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.cu-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.cu-grid .cu-field {
+  margin-bottom: 0;
+}
+.cu-grid + .cu-field {
+  margin-top: 16px;
+}
+.cu-section .cu-field:last-child {
+  margin-bottom: 0;
+}
+
+.cu-field label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cu input[type="text"],
+.cu input[type="email"],
+.cu input[type="password"],
+.cu input:not([type]),
+.cu select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--cu-line);
+  border-radius: 8px;
+  background: var(--cu-surface);
+  color: var(--cu-ink);
+  font: inherit;
+  font-size: 15px;
+}
+.cu select:disabled {
+  background: var(--cu-tint);
+  color: var(--cu-muted);
+}
+
+.cu input:focus-visible,
+.cu select:focus-visible,
+.cu-toggle:focus-visible,
+.cu-submit:focus-visible,
+.cu-role:has(input:focus-visible) {
+  outline: 2px solid var(--cu-accent);
+  outline-offset: 2px;
+}
+
+.cu-hint {
+  margin: 0;
+  color: var(--cu-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.cu-hint-error {
+  color: var(--cu-error);
+}
+
+.cu-password {
+  position: relative;
+}
+.cu-password input {
+  padding-right: 64px;
+}
+.cu-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--cu-accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cu-toggle:hover {
+  background: var(--cu-accent-soft);
+}
+
+/* ---------- Role picker ---------- */
+.cu-roles {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.cu-roles legend {
+  float: left; /* lets the legend share the heading style without a fieldset gap */
+  width: 100%;
+}
+.cu-role-group {
+  clear: both;
+  margin-bottom: 16px;
+}
+.cu-group-title {
+  margin: 0 0 8px;
+  color: var(--cu-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cu-role {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--cu-line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.cu-role:hover {
+  background: var(--cu-tint);
+}
+.cu-role.is-selected {
+  border-color: var(--cu-accent);
+  background: var(--cu-accent-soft);
+}
+.cu-role input {
+  margin: 3px 0 0;
+  accent-color: var(--cu-accent);
+}
+.cu-role-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cu-role-name {
+  font-size: 15px;
+  font-weight: 600;
+}
+.cu-role-desc {
+  color: var(--cu-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.cu-department {
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--cu-line);
+}
+.cu-note {
+  margin: 8px 0 0;
+  padding-top: 16px;
+  border-top: 1px dashed var(--cu-line);
+  color: var(--cu-muted);
+  font-size: 14px;
+}
+
+/* ---------- Actions ---------- */
+.cu-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 16px 24px;
+  border-top: 1px solid var(--cu-line);
+  background: var(--cu-tint);
+  border-radius: 0 0 12px 12px;
+}
+.cu-submit {
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--cu-accent);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cu-submit:hover:not(:disabled) {
+  background: #1f64b8;
+}
+.cu-submit:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* ---------- Small screens ---------- */
+@media (max-width: 560px) {
+  .cu-grid {
+    grid-template-columns: 1fr;
+  }
+  .cu-section {
+    padding: 18px;
+  }
+  .cu-actions {
+    padding: 14px 18px;
+  }
+  .cu-submit {
+    width: 100%;
+  }
+}
