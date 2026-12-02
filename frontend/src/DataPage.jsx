@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Navigate } from "react-router-dom";
 import Papa from "papaparse";
 import CsvChart from "./CsvChart.jsx";
-import { getMetrics, getDepartments, uploadMetricsCsv } from "./api/api.js";
+import { getMetrics, getDepartments, uploadMetricsCsv, exportMetricsCsv } from "./api/api.js";
 import { useAuth } from "./AuthContext.jsx";
 import { TRANSFER_ROLES } from "./roles.js";
 import "./Pages.css";
@@ -133,6 +133,9 @@ function DataPage() {
   const [exportError, setExportError] = useState(null);
   const [exporting, setExporting] = useState(false);
 
+  const [exportStart, setExportStart] = useState("");
+  const [exportEnd, setExportEnd] = useState("");
+
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -142,31 +145,33 @@ function DataPage() {
   const { can } = useAuth();
 
   async function handleExport() {
-    setExporting(true);
     setExportStatus(null);
     setExportError(null);
+    if (exportStart && exportEnd && exportStart > exportEnd) {
+      setExportError("The start date must be on or before the end date.");
+      return;
+    }
+    setExporting(true);
     try {
-      const [rows, departments] = await Promise.all([getMetrics(), getDepartments()]);
-      const names = {};
-      for (const d of departments) names[d["Department ID"]] = d["Department Name"];
+      const text = await exportMetricsCsv({ start: exportStart, end: exportEnd });
+      // The header row doesn't count as a record.
+      const records = Math.max(0, text.trim().split(/\r?\n/).length - 1);
 
-      const withNames = rows.map((r) => ({
-        ...r,
-        Department: names[r["Department ID"]] ?? "",
-      }));
-      const columns = ["Metric Date", "Department", "Metric Type", "Count", "Department ID", "Metric ID"];
-      const blob = new Blob([toCsv(withNames, columns)], { type: "text/csv;charset=utf-8" });
-
+      const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `retriever-metrics-${today()}.csv`;
+      link.download = `retriever-metrics-${exportStart || "start"}-to-${exportEnd || today()}.csv`;
       document.body.appendChild(link);
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
 
-      setExportStatus(`Downloaded ${plural(rows.length, "record")}.`);
+      setExportStatus(
+        records === 0
+          ? "No metrics in that date range. The file has only the column headers."
+          : `Downloaded ${plural(records, "record")}.`
+      );
     } catch (err) {
       setExportError(err.message);
     } finally {
@@ -273,7 +278,40 @@ function DataPage() {
         <h2 className="page-card-title">Export</h2>
         <p className="page-text">
           Download your department's metrics as a CSV file you can open in Excel.
+          Leave the dates empty to download everything. Both dates are included.
         </p>
+        <div className="export-range">
+          <label className="form-field">
+            <span>Start date</span>
+            <input
+              type="date"
+              value={exportStart}
+              max={exportEnd || undefined}
+              onChange={(e) => setExportStart(e.target.value)}
+            />
+          </label>
+          <label className="form-field">
+            <span>End date</span>
+            <input
+              type="date"
+              value={exportEnd}
+              min={exportStart || undefined}
+              onChange={(e) => setExportEnd(e.target.value)}
+            />
+          </label>
+          {(exportStart || exportEnd) && (
+            <button
+              type="button"
+              className="page-button page-button-secondary"
+              onClick={() => {
+                setExportStart("");
+                setExportEnd("");
+              }}
+            >
+              Clear dates
+            </button>
+          )}
+        </div>
         <button type="button" className="page-button" onClick={handleExport} disabled={exporting}>
           {exporting ? "Preparing file…" : "Download CSV"}
         </button>

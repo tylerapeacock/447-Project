@@ -1,5 +1,6 @@
 import "./Dashboard.css";
 import ReachChart from "./ReachChart.jsx";
+import KpiCards from "./KpiCards.jsx";
 import Card from "./Card.jsx";
 import "./Card.css";
 import { useState, useEffect } from "react";
@@ -28,6 +29,12 @@ function Dashboard() {
 
   const { user, logout } = useAuth();
 
+
+  // Every metric type that appears on any date, sorted so each keeps the same color
+  const seriesKeys = [...new Set(metrics.flatMap((r) => Object.keys(r)))]
+    .filter((k) => k !== "Date")
+    .sort();
+
   useEffect(() => {
     getMetrics()
     .then((rows) => setMetrics(pivotMetrics(rows)))
@@ -45,6 +52,7 @@ function Dashboard() {
       </header>
  
       <div className="dashboard-box">
+        <KpiCards />
         <div className="source-toggle" role="group" aria-label="Data source">
           <button
             type="button"

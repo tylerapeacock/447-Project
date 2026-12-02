@@ -13,7 +13,7 @@ class User(Base):
     email = Column(String(150), unique=True, nullable=False)
     password_hash = Column(String(255), nullable=False)
     role = Column(Enum("dean", "vp", "director", "assistant_director",
-                       "department_administrator"), nullable=False)
+                       "department_administrator","system_admin"), nullable=False)
     department_id = Column(Integer, ForeignKey("departments.id"), nullable=True)
     password_hash = Column(String(255), nullable=True)
 class MetricType(Base):
@@ -65,3 +65,11 @@ class Enrollment(Base):
     category = Column(String(50), nullable=False)
     value = Column(String(50), nullable=False)
     headcount = Column(Integer, nullable=False)
+
+class DepartmentMetricType(Base):
+    """Which metric types each department tracks."""
+
+    __tablename__ = "department_metric_types"
+
+    department_id = Column(Integer, ForeignKey("departments.id"), primary_key=True)
+    metric_type_id = Column(Integer, ForeignKey("metric_types.id"), primary_key=True)

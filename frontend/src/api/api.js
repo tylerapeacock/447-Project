@@ -126,4 +126,22 @@ export async function createUser(body) {
     throw new Error(detail || `Could not create the account (${res.status})`);
   }
   return data;
+
+export async function exportMetricsCsv({ start, end } = {}) {
+  const params = new URLSearchParams();
+  if (start) params.append("start", start);
+  if (end) params.append("end", end);
+
+  const res = await fetch(`${API_URL}/metrics/export?${params}`, {
+    headers: authHeaders(),
+  });
+  if (res.status === 401) {
+    throw new Error("Your session has expired. Please log in again.");
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    const detail = typeof body?.detail === "string" ? body.detail : null;
+    throw new Error(detail ?? "The export failed.");
+  }
+  return res.text();
 }

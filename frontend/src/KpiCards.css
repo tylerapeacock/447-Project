@@ -1,0 +1,51 @@
+.kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 14px;
+    margin: 0 0 24px;
+  }
+  
+  .kpi-card {
+    padding: 16px 18px;
+    background: #ffffff;
+    border: 1px solid #e4e1da;
+    border-top: 3px solid #fdb515;
+    border-radius: 4px;
+    text-align: left; /* the dashboard box centers its text */
+  }
+  
+  .kpi-label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #3d3a35;
+  }
+  
+  .kpi-value {
+    margin: 6px 0 4px;
+    font-size: 1.9rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: #1c1a17;
+    font-variant-numeric: tabular-nums;
+  }
+  
+  .kpi-hidden {
+    font-size: 1.2rem;
+    color: #6b655c;
+  }
+  
+  .kpi-note {
+    font-size: 0.8rem;
+    color: #6b655c;
+  }
+  
+  .kpi-loading,
+  .kpi-error {
+    margin: 0 0 24px;
+    font-size: 0.9rem;
+    color: #6b655c;
+  }
+  
+  .kpi-error {
+    color: #9a2b2b;
+  }

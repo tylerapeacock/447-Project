@@ -12,12 +12,13 @@ from fastapi import FastAPI, Depends, HTTPException, status, UploadFile, File
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 from sqlalchemy import func, distinct, case, insert
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 from database import get_db
-from models import Department, User, Metric, MetricType, ServiceEvent, Enrollment, Upload
+from models import Department, User, Metric, MetricType, ServiceEvent, Enrollment, Upload, DepartmentMetricType
 
 
 
@@ -85,7 +86,7 @@ def get_user(credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
 # Sets which roles have read permissions vs both read and write permissions
 read_permissions = {"dean", "vp"}
 read_and_write_permissions = {"director", "assistant_director", "department_administrator"}
-
+admin_permissions = {"system_admin"}
 
 # Defines extracting a user's role
 def get_role(user: User) -> str:
@@ -130,6 +131,14 @@ def get_metric_info(metric_id: int, user: User, db: Session) -> Metric:
     return retrieved_metric
 
 
+
+# Each department may only record its own metric types (department_metric_types table)
+def department_tracks(db: Session, department_id: int, metric_type_id: int) -> bool:
+    return db.query(DepartmentMetricType).filter(
+        DepartmentMetricType.department_id == department_id,
+        DepartmentMetricType.metric_type_id == metric_type_id,
+    ).first() is not None
+
 # When creating a metric (POST), all fields are required to have a metric id, metric date, and a count
 class CreatingMetric(BaseModel):
     # Rejects the user from adding extra fields
@@ -168,6 +177,8 @@ def login(creds: LoginRequest, db: Session = Depends(get_db)):
 # Defines creating a new metric
 @app.post("/metrics",status_code = 201)
 def create_new_metric(metric_data: CreatingMetric, current_user: User = Depends(modify_permissions), db: Session = Depends(get_db)):
+    if not department_tracks(db, current_user.department_id, metric_data.metric_type_id):
+        raise HTTPException(status_code=422, detail="Error: Your department doesn't track this metric type.")
     new_metric = Metric(department_id = current_user.department_id, metric_type_id = metric_data.metric_type_id, metric_date = metric_data.metric_date, count = metric_data.count)
     db.add(new_metric)
     db.commit()
@@ -190,6 +201,8 @@ def update_metric(metric_id: int, metric_info: UpdatingMetric, current_user: Use
         metric_type = db.query(MetricType).filter(MetricType.id == new_update["metric_type_id"]).first()  
         if metric_type is None:
             raise HTTPException(status_code = 422, detail = "Error: Invalid metric_type_id, this metric types doesn't exist.")
+        if not department_tracks(db, current_user.department_id, new_update["metric_type_id"]):
+            raise HTTPException(status_code = 422, detail = "Error: Your department doesn't track this metric type.")
     # Set the new attributes
     try:
         for key, value in new_update.items():
@@ -653,6 +666,11 @@ def upload_metrics_csv(
     metric_types = {
         t.name.strip().lower(): t.id for t in db.query(MetricType).all()
     }
+        # Only the metric types this department tracks can be saved
+    allowed_type_ids = {
+        row.metric_type_id
+        for row in db.query(DepartmentMetricType).filter(DepartmentMetricType.department_id == department_id)
+    }
     today_date = date.today()
 
     valid = {}        # (metric_type_id, metric_date) -> (count, csv_row)
@@ -683,6 +701,8 @@ def upload_metrics_csv(
             metric_type_id = metric_types.get(type_text.lower())
             if metric_type_id is None:
                 problems.append(f'"{type_text}" is not a known metric type')
+            elif metric_type_id not in allowed_type_ids:
+                problems.append(f'"{type_text}" is not tracked by your department')
 
         date_text = values["metric_date"]
         metric_date = None
@@ -767,3 +787,134 @@ def upload_metrics_csv(
         raise HTTPException(status_code=500, detail="Could not save the upload. Nothing was changed.")
 
     return summary(upload, rows_in_file, added, updated, unchanged)
+
+@app.get("/metrics/export")
+def export_metrics_csv(
+    start: Optional[date] = None,
+    end: Optional[date] = None,
+    department_id: Optional[int] = None, 
+    current_user: User = Depends(get_user),
+    db: Session = Depends(get_db),
+):
+    # Check the user's permissions
+    curr_role = get_role(current_user)
+    check_range(start, end)
+    if curr_role in read_permissions:
+        pass
+    elif curr_role in read_and_write_permissions:
+        if current_user.department_id is None:
+            raise HTTPException(status_code=403, detail="User hasn't been assigned to a department.")
+        if department_id is not None and department_id != current_user.department_id:
+            raise HTTPException(status_code=403, detail="User doesn't have permission to view this department.")
+        department_id = current_user.department_id
+    else:
+        raise HTTPException(status_code=403, detail="User doesn't have read permissions.")
+    # Retrieve the metrics and their metric type names
+    q = (db.query(Metric, MetricType.name).join(MetricType, Metric.metric_type_id == MetricType.id))
+    if department_id is not None:
+        q = q.filter(Metric.department_id == department_id)
+    if start is not None:
+        q = q.filter(Metric.metric_date >= start)
+    if end is not None:
+        q = q.filter(Metric.metric_date <= end)
+    metrics = q.order_by(Metric.metric_date.asc()).all()
+    # Create the CSV file
+    out = io.StringIO(newline="")
+    writer = csv.writer(out)
+    # Write the CSV headers for the columns
+    writer.writerow([
+        "metric_id",
+        "department_id",
+        "metric_type",
+        "metric_date",
+        "count"
+    ])
+    # Write the metrics for a CSV row
+    for metric, metric_type_name in metrics:
+        writer.writerow([
+            metric.id,
+            metric.department_id,
+            metric_type_name,
+            metric.metric_date.isoformat(),
+            metric.count
+        ])
+    # Send the CSV file back as a downloadable file for the user
+    out.seek(0)
+    return StreamingResponse(iter([out.getvalue()]), media_type="text/csv", headers= {"Content-Disposition": 'attachment; filename="metrics_export.csv"'})
+
+# Check that the user has admin level permissions
+def check_admin_permissions(current_user: User = Depends(get_user)) -> User:
+    curr_role = get_role(current_user)
+    if curr_role != "system_admin":
+        raise HTTPException(status_code=403, detail="User doesn't have system administrator permissions.")
+    return current_user 
+
+class CreateUser(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str
+    email: str
+    password: str
+    role: str 
+    department_id: Optional[int] = None 
+
+@app.post("/users") 
+def create_user(
+    user_info: CreateUser,
+    current_user: User = Depends(check_admin_permissions),
+    db: Session = Depends(get_db)):
+    # Possible roles that a user to be created can be assigned 
+    possible_roles = {
+        "dean",
+        "vp",
+        "director",
+        "assistant_director",
+        "department_administrator",
+        "system_admin"
+    }
+    email = user_info.email.strip().lower()
+    new_user_role = user_info.role.strip().lower()
+    name = user_info.name.strip()
+    if not name or not email:
+        raise HTTPException(status_code=422, detail="Name and Email are required.")
+    # Check the user role is valid, user's role doesn't already exist, 
+    # and is assigned to a valid department
+    if new_user_role not in possible_roles:
+        raise HTTPException(status_code=422, detail="Invalid user role.")
+    user_already_exists = db.query(User).filter(User.email == email).first()
+    if user_already_exists:
+        raise HTTPException(status_code=409, detail="An account with this email already exists.")
+    role_required = {"director", "assistant_director","department_administrator"}
+    if new_user_role in role_required:
+        if user_info.department_id is None:
+            raise HTTPException(status_code=422, detail="This role requires a department assignment.")
+        department_assignment = db.query(Department).filter(Department.id == user_info.department_id).first()
+        if department_assignment is None:
+            raise HTTPException(status_code=422, detail="Invalid department ID assignment.")
+    elif user_info.department_id is not None:
+        raise HTTPException(status_code=422, detail="This role cannot be assigned to a department.")
+    # Manages creating a new/secure password for the new user
+    if len(user_info.password) < 5:
+        raise HTTPException(status_code=422, detail="Password must contain at least 12 characters.")
+    hashed_password = bcrypt.hashpw(user_info.password.encode(), bcrypt.gensalt()).decode() 
+    create_new_user = User(
+        name = user_info.name,
+        email = user_info.email,
+        password_hash = hashed_password,
+        role = new_user_role,
+        department_id = user_info.department_id
+    )
+    try:
+        db.add(create_new_user)
+        db.commit()
+        db.refresh(create_new_user)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Couldn't create account. Email may already exist.")
+    return {
+        "User ID": create_new_user.id,
+        "User Name": create_new_user.name,
+        "Email": create_new_user.email,
+        "User's Role": get_role(create_new_user),
+        "Department ID": create_new_user.department_id,
+        "Message" : "User account created successfully."
+    }
