@@ -4,3 +4,5 @@ sqlalchemy
 pymysql
 bcrypt
 python-multipart
+pydantic
+email-validator
