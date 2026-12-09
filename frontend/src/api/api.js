@@ -126,6 +126,7 @@ export async function createUser(body) {
     throw new Error(detail || `Could not create the account (${res.status})`);
   }
   return data;
+}
 
 export async function exportMetricsCsv({ start, end } = {}) {
   const params = new URLSearchParams();
@@ -144,4 +145,4 @@ export async function exportMetricsCsv({ start, end } = {}) {
     throw new Error(detail ?? "The export failed.");
   }
   return res.text();
-}
+  }
